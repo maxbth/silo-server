@@ -1951,6 +1951,22 @@ export interface RequestState {
   state?: RequestUserState;
   /** How far the active request's downloads are. Only the title detail carries it. */
   download?: RequestDownload;
+  /** How the download service words where the active request is. Only the title detail carries it. */
+  wording?: RequestWording;
+}
+
+/**
+ * How a request's download service (Radarr, Sonarr, Seerr…) describes where
+ * the request is while it is queued or downloading, in the plugin's own
+ * plain English. Every field is optional; the client words what is missing.
+ */
+export interface RequestWording {
+  /** The service's step on the request's track, e.g. "Seerr". */
+  step?: string;
+  /** One to three words, e.g. "Searching" or "Not out yet". */
+  label?: string;
+  /** One sentence for the request's page. */
+  detail?: string;
 }
 
 /**
@@ -2167,6 +2183,7 @@ export interface RequestTarget {
   status: MediaRequestStatus | "failed";
   last_error?: string;
   download?: RequestDownload;
+  wording?: RequestWording;
   created_at: string;
   updated_at: string;
 }
@@ -2200,6 +2217,8 @@ export interface MediaRequest {
   targets?: RequestTarget[];
   /** Over every server of the request: the phase that needs the most attention, the latest estimate. */
   download?: RequestDownload;
+  /** Where the request is, in its download service's words, while it is queued or downloading. */
+  wording?: RequestWording;
   integration_kind?: string;
   external_id?: string;
   external_status?: string;

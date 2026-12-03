@@ -3,6 +3,7 @@ package requests
 import (
 	"context"
 	"fmt"
+	"log/slog"
 )
 
 // RouterFeatures are the optional request_router.v1 features a router
@@ -24,6 +25,9 @@ type RouterFeatures struct {
 	// in a connection test of a saved server is tested as blank rather than
 	// as the saved address (see blankURLMeansSaved).
 	BaseURLOptional bool
+	// Wording is how clients describe a request while this router has it:
+	// its step's name and the words for a queued and a downloading target.
+	Wording RouterWording
 }
 
 // RouterFeatureReader reads a router capability's declared features from the
@@ -65,6 +69,20 @@ func (s *Service) routerFeatures(ctx context.Context, fc *fulfillContext, instal
 	fc.features[key] = features
 	fc.mu.Unlock()
 	return features, nil
+}
+
+// routerWording returns the wording a router capability's manifest declares.
+// A manifest that cannot be read words nothing, so a target shows the
+// plugin's own wording or the client's words; the read is not worth failing a
+// submission or a status check over.
+func (s *Service) routerWording(ctx context.Context, fc *fulfillContext, installationID int, capabilityID string) RouterWording {
+	features, err := s.routerFeatures(ctx, fc, installationID, capabilityID)
+	if err != nil {
+		slog.WarnContext(ctx, "requests: could not read the request router's wording", "component", "requests",
+			"installation_id", installationID, "capability_id", capabilityID, "err", err)
+		return RouterWording{}
+	}
+	return features.Wording
 }
 
 // blankURLMeansSaved reports whether a blank base URL in a connection test

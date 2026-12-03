@@ -855,6 +855,8 @@ type fakeStore struct {
 	// externalStatusWrites records the targets UpdateTargetExternalStatus
 	// wrote.
 	externalStatusWrites []int64
+	// wordingWrites lists the targets whose router wording was written.
+	wordingWrites []int64
 
 	listIntegrationsCalls int
 	getSettingsCalls      int
@@ -1847,6 +1849,27 @@ func (f *fakeStore) UpdateTargetExternalStatus(_ context.Context, targetID int64
 	return nil
 }
 
+// UpdateTargetWording mirrors the repository: it writes only changed wording
+// on a queued or downloading target, and touches nothing else.
+func (f *fakeStore) UpdateTargetWording(_ context.Context, targetID int64, w TargetWording) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for rid, ts := range f.targets {
+		for i := range ts {
+			if ts[i].ID != targetID {
+				continue
+			}
+			if (ts[i].Status != StatusQueued && ts[i].Status != StatusDownloading) || ts[i].Wording == w {
+				return nil
+			}
+			f.targets[rid][i].Wording = w
+			f.wordingWrites = append(f.wordingWrites, targetID)
+			return nil
+		}
+	}
+	return nil
+}
+
 // RecordSubmission mirrors the repository's lease fence and its replacement of
 // the failed targets of the qualities it records, then records each target the
 // way a create followed by a status update would.
@@ -1900,6 +1923,7 @@ func (f *fakeStore) updateTargetLocked(targetID int64, status Status, externalID
 				f.targets[rid][i].LastError = lastErr
 				if status == StatusCompleted || status == StatusFailed {
 					f.targets[rid][i].Download = nil
+					f.targets[rid][i].Wording = TargetWording{}
 					delete(f.downloadChecked, targetID)
 				}
 				requestID = rid
@@ -2164,6 +2188,9 @@ type fakeRouterProvider struct {
 	featuresErr error
 	gotTVDBID   *int
 
+	// wording is the manifest wording each installation declares.
+	wording map[int]RouterWording
+
 	// CheckStatus behavior.
 	statuses  []RouterTargetStatus
 	statusErr error
@@ -2207,6 +2234,7 @@ func (f *fakeRouterProvider) RouterFeatures(_ context.Context, installationID in
 		ReportsDownloadProgress: f.progressCapable[installationID],
 		APIKeyOptional:          f.keyOptional[installationID],
 		BaseURLOptional:         f.urlOptional[installationID],
+		Wording:                 f.wording[installationID],
 	}, f.featuresErr
 }
 

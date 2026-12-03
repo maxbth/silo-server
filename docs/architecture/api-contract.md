@@ -2013,6 +2013,13 @@ and when the server last heard from the download server), and
 phase is an open set: clients render an unknown one like `downloading`. See
 [Media requests](media-requests.md#download-progress).
 
+While a request is queued or downloading, requests, their targets and the title
+detail's request state can carry `wording` (`step`, `label`, `detail`): how the
+request's download service words where it is, such as "Searching" or "Not out
+yet". `GET /api/v2/requests/status` advertises `router_wording_supported`. Every
+field is optional plugin text; clients use their own words for a missing one.
+See [Media requests](media-requests.md#router-wording).
+
 A profile can follow a title another profile already requested, to be notified
 when it becomes available, with `PUT` and `DELETE
 /api/v2/requests/follows/{media_type}/{tmdb_id}`. Both are naturally idempotent.

@@ -9,6 +9,7 @@ import type {
   RequestMediaType,
   RequestSearchMediaType,
   RequestUserState,
+  RequestWording,
 } from "@/api/types";
 import { numberText, t } from "@/i18n";
 import { joinList } from "@/lib/appLocale";
@@ -94,6 +95,30 @@ export function formatRequestDisplayState(state: RequestDisplayState): string {
     default:
       return formatRequestOutcome(state);
   }
+}
+
+/**
+ * The label for a request's state. While the request is processing, its
+ * download service's own label ("Searching", "Not out yet") says more than
+ * Processing does, so it wins when the server sends one.
+ */
+export function formatRequestStateLabel(
+  state: RequestDisplayState,
+  wording?: RequestWording,
+): string {
+  if (state === "processing" && wording?.label) return wording.label;
+  return formatRequestDisplayState(state);
+}
+
+/**
+ * The download service's sentence about a processing request, if it sent
+ * one.
+ */
+export function requestWordingDetail(
+  state: RequestDisplayState | undefined,
+  wording?: RequestWording,
+): string | undefined {
+  return state === "processing" && wording?.detail ? wording.detail : undefined;
 }
 
 /**

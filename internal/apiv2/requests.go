@@ -34,6 +34,16 @@ type RequestMediaState struct {
 	// Download is filled on the title detail and the watchlist titles only:
 	// search and discovery do not load each result's targets.
 	Download *RequestDownload `json:"download,omitempty" doc:"How far the active request's downloads are, while its download server reports them. Only the title detail (getRequestMediaDetail) and the watchlist titles (listWatchlistTitles) carry it"`
+	Wording  *RequestWording  `json:"wording,omitempty" doc:"How the active request's download service describes where it is, while it is queued or downloading. Only the title detail (getRequestMediaDetail) and the watchlist titles (listWatchlistTitles) carry it"`
+}
+
+// RequestWording is how a request router plugin describes the step it
+// handles, in its own plain English, for everyone who can see the request.
+// Every field is optional; a client words what is missing itself.
+type RequestWording struct {
+	Step   string `json:"step,omitempty" maxLength:"24" doc:"The name of the download service's step on the request's track, in place of the client's own (for example Processing)" example:"Radarr"`
+	Label  string `json:"label,omitempty" maxLength:"24" doc:"One to three words for where the request is on that step, for badges, list rows and the current step" example:"Not out yet"`
+	Detail string `json:"detail,omitempty" maxLength:"140" doc:"One sentence shown under the current step on the request's page" example:"Radarr adds it once it's out, expected December 18, 2026."`
 }
 
 // RequestDownload is how far downloads are, as the download server last
@@ -207,6 +217,9 @@ type RequestTarget struct {
 	UpdatedAt       Instant `json:"updated_at" example:"2026-01-02T03:04:05.000Z"`
 	// Download is set while the target's router plugin reports progress.
 	Download *RequestDownload `json:"download,omitempty" doc:"How far this target's downloads are, while its download server reports them"`
+	// Wording is set while the target is queued or downloading and its
+	// router plugin words it.
+	Wording *RequestWording `json:"wording,omitempty" doc:"How the download service describes where this target is, while it is queued or downloading"`
 }
 
 // MediaRequest is one media request.
@@ -244,6 +257,7 @@ type MediaRequest struct {
 	ApprovedAt           *Instant                `json:"approved_at,omitempty"`
 	CompletedAt          *Instant                `json:"completed_at,omitempty"`
 	Download             *RequestDownload        `json:"download,omitempty" doc:"How far the request's downloads are over all its servers (1080p and 4K together), while any reports them: bytes summed, the phase that needs the most attention, the latest estimate, and the oldest report's time"`
+	Wording              *RequestWording         `json:"wording,omitempty" doc:"How the download service describes where the request is, while it is queued or downloading: the first step name any live target has, and the label and detail of the first target (1080p before 4K) in the request's own status that has any"`
 }
 
 // MediaRequestOutput is a single-request response.
@@ -861,6 +875,7 @@ func mediaRequestOf(r *mediarequests.Request, viewer mediarequests.Viewer) Media
 		ApprovedAt:       instantPtr(r.ApprovedAt),
 		CompletedAt:      instantPtr(r.CompletedAt),
 		Download:         requestDownloadOf(r.Download()),
+		Wording:          requestWordingOf(r.Wording()),
 	}
 	if viewer.IsAdmin {
 		out.IntegrationKind, out.ExternalID, out.ExternalStatus, out.LastError = r.IntegrationKind, r.ExternalID, r.ExternalStatus, r.LastError
@@ -874,6 +889,9 @@ func mediaRequestOf(r *mediarequests.Request, viewer mediarequests.Viewer) Media
 			ID: IDFromInt(t.ID), RequestID: ID(t.RequestID), Quality: string(t.Quality), IsAnime: t.IsAnime,
 			Status: string(t.Status), CreatedAt: NewInstant(t.CreatedAt), UpdatedAt: NewInstant(t.UpdatedAt),
 			Download: requestDownloadOf(t.Download),
+		}
+		if t.Status == mediarequests.StatusQueued || t.Status == mediarequests.StatusDownloading {
+			target.Wording = requestWordingOf(&t.Wording)
 		}
 		if viewer.IsAdmin {
 			target.IntegrationID, target.IntegrationKind, target.InstanceName = t.IntegrationID, t.IntegrationKind, t.InstanceName
@@ -923,6 +941,14 @@ func requestDownloadOf(d *mediarequests.DownloadProgress) *RequestDownload {
 	return out
 }
 
+// requestWordingOf maps a router's wording; nil when it says nothing.
+func requestWordingOf(w *mediarequests.TargetWording) *RequestWording {
+	if w == nil || w.IsZero() {
+		return nil
+	}
+	return &RequestWording{Step: w.Step, Label: w.Label, Detail: w.Detail}
+}
+
 // downloadPercent is floor((total-left)*100/total) for 0 <= left <= total and
 // total > 0. The product is taken in 128 bits, so no total can overflow it.
 func downloadPercent(total, left int64) int {
@@ -940,7 +966,7 @@ func requestSeasonProgressOf(progress []mediarequests.SeasonProgress) []RequestS
 }
 
 func requestMediaStateOf(s mediarequests.RequestState) RequestMediaState {
-	return RequestMediaState{Status: string(s.Status), Requestable: s.Requestable, Reason: s.Reason, RequestID: ID(s.RequestID), Following: s.Following, RequestedByViewer: s.RequestedByViewer, State: string(s.State), Download: requestDownloadOf(s.Download)}
+	return RequestMediaState{Status: string(s.Status), Requestable: s.Requestable, Reason: s.Reason, RequestID: ID(s.RequestID), Following: s.Following, RequestedByViewer: s.RequestedByViewer, State: string(s.State), Download: requestDownloadOf(s.Download), Wording: requestWordingOf(s.Wording)}
 }
 
 func requestMediaResultsOf(results []mediarequests.MediaResult) []RequestMediaResult {

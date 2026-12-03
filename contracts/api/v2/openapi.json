@@ -41712,6 +41712,10 @@
             "description": "Opaque revision of this document",
             "type": "string"
           },
+          "router_wording_supported": {
+            "description": "Whether the server passes on how a request's download service words where the request is (wording on requests, their targets, the title detail's request state, and watchlist titles). Whether a given request has any depends on its download server's request plugin.",
+            "type": "boolean"
+          },
           "season_requests_supported": {
             "type": "boolean"
           },
@@ -41741,6 +41745,7 @@
           "season_requests_supported",
           "missing_seasons_requestable",
           "download_progress_supported",
+          "router_wording_supported",
           "watchlist_titles_supported",
           "watchlist_requests",
           "discover_rows_supported",
@@ -47107,6 +47112,10 @@
             "pattern": "^(?:[1-9][0-9]{3}|0[1-9][0-9]{2}|00[1-9][0-9]|000[2-9])-",
             "patternDescription": "a non-zero RFC 3339 instant",
             "type": "string"
+          },
+          "wording": {
+            "$ref": "#/components/schemas/RequestWording",
+            "description": "How the download service describes where the request is, while it is queued or downloading: the first step name any live target has, and the label and detail of the first target (1080p before 4K) in the request's own status that has any"
           },
           "year": {
             "examples": [
@@ -57319,6 +57328,10 @@
               "pending"
             ],
             "type": "string"
+          },
+          "wording": {
+            "$ref": "#/components/schemas/RequestWording",
+            "description": "How the active request's download service describes where it is, while it is queued or downloading. Only the title detail (getRequestMediaDetail) and the watchlist titles (listWatchlistTitles) carry it"
           }
         },
         "required": [
@@ -57450,6 +57463,10 @@
             "pattern": "^(?:[1-9][0-9]{3}|0[1-9][0-9]{2}|00[1-9][0-9]|000[2-9])-",
             "patternDescription": "a non-zero RFC 3339 instant",
             "type": "string"
+          },
+          "wording": {
+            "$ref": "#/components/schemas/RequestWording",
+            "description": "How the download service describes where this target is, while it is queued or downloading"
           }
         },
         "required": [
@@ -57461,6 +57478,36 @@
           "created_at",
           "updated_at"
         ],
+        "type": "object"
+      },
+      "RequestWording": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "description": "One sentence shown under the current step on the request's page",
+            "examples": [
+              "Radarr adds it once it's out, expected December 18, 2026."
+            ],
+            "maxLength": 140,
+            "type": "string"
+          },
+          "label": {
+            "description": "One to three words for where the request is on that step, for badges, list rows and the current step",
+            "examples": [
+              "Not out yet"
+            ],
+            "maxLength": 24,
+            "type": "string"
+          },
+          "step": {
+            "description": "The name of the download service's step on the request's track, in place of the client's own (for example Processing)",
+            "examples": [
+              "Radarr"
+            ],
+            "maxLength": 24,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "RootOverride": {

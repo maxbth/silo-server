@@ -109,7 +109,12 @@ function DiscoverCard({
       dim={!requestable}
       badge={
         state ? (
-          <RequestStatusBadge state={state} overlay className={BADGE_CLASS} />
+          <RequestStatusBadge
+            state={state}
+            wording={item.request.wording}
+            overlay
+            className={BADGE_CLASS}
+          />
         ) : !requestable ? (
           <RequestReasonBadge reason={item.request.reason} overlay className={BADGE_CLASS} />
         ) : null
@@ -153,7 +158,16 @@ function MineCard({ request, fluid, onCancel, isCancelling }: Omit<MineProps, "v
       href={requestDetailHref(request.media_type, request.tmdb_id)}
       fluid={fluid}
       dim={isClosed}
-      badge={state ? <RequestStatusBadge state={state} overlay className={BADGE_CLASS} /> : null}
+      badge={
+        state ? (
+          <RequestStatusBadge
+            state={state}
+            wording={request.wording}
+            overlay
+            className={BADGE_CLASS}
+          />
+        ) : null
+      }
     >
       {hasDetails ? (
         <>

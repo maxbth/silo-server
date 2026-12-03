@@ -135,9 +135,10 @@ export function watchlistTitleStatus(
     }
     case "processing":
       return {
-        badge: t("web.requests.status.processing"),
+        badge: request.wording?.label ?? t("web.requests.status.processing"),
         badgeIcon: "download",
-        caption: t("web.requests.status.processing"),
+        caption:
+          request.wording?.detail ?? request.wording?.label ?? t("web.requests.status.processing"),
         attention: false,
         requestable: false,
         rank: WATCHLIST_TITLE_RANK.downloading,

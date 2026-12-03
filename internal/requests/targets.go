@@ -13,12 +13,16 @@ const targetColumns = `t.id, t.request_id, t.integration_id, t.integration_kind,
 	COALESCE(ri.name, ''), t.quality, t.is_anime, t.external_id, t.external_status,
 	t.status, t.last_error, t.created_at, t.updated_at, COALESCE(t.route_id, ''), t.route_name,
 	t.download_phase, t.download_bytes_total, t.download_bytes_left, t.download_eta,
-	t.download_count, t.download_updated_at`
+	t.download_count, t.download_updated_at,
+	t.wording_step, t.wording_label, t.wording_detail`
 
 // clearTargetDownload empties a target's download progress columns.
 const clearTargetDownload = `download_phase = NULL, download_bytes_total = NULL,
 	download_bytes_left = NULL, download_eta = NULL, download_count = NULL,
 	download_updated_at = NULL, download_checked_at = NULL`
+
+// clearTargetWording empties a target's router wording columns.
+const clearTargetWording = `wording_step = '', wording_label = '', wording_detail = ''`
 
 // aggregateStatus derives a request's status/outcome from its targets.
 func aggregateStatus(targets []Target) (Status, Outcome) {
@@ -68,7 +72,8 @@ func scanTarget(row requestScanner) (Target, error) {
 	if err := row.Scan(&t.ID, &t.RequestID, &integrationID, &t.IntegrationKind,
 		&t.InstanceName, &t.Quality, &t.IsAnime, &t.ExternalID, &t.ExternalStatus,
 		&t.Status, &t.LastError, &t.CreatedAt, &t.UpdatedAt, &t.RouteID, &t.RouteName,
-		&downloadPhase, &bytesTotal, &bytesLeft, &downloadETA, &downloadCount, &downloadUpdatedAt); err != nil {
+		&downloadPhase, &bytesTotal, &bytesLeft, &downloadETA, &downloadCount, &downloadUpdatedAt,
+		&t.Wording.Step, &t.Wording.Label, &t.Wording.Detail); err != nil {
 		return Target{}, err
 	}
 	if integrationID != nil {
@@ -152,11 +157,13 @@ func insertTarget(ctx context.Context, exec requestExecutor, t Target) (Target, 
 	row := exec.QueryRow(ctx, `
 		INSERT INTO media_request_targets
 			(request_id, integration_id, integration_kind, quality, is_anime,
-			 external_id, external_status, status, last_error, updated_at, route_id, route_name)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now(), $10, $11)
+			 external_id, external_status, status, last_error, updated_at, route_id, route_name,
+			 wording_step, wording_label, wording_detail)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now(), $10, $11, $12, $13, $14)
 		RETURNING id`,
 		t.RequestID, integrationID, t.IntegrationKind, t.Quality, t.IsAnime,
-		t.ExternalID, t.ExternalStatus, t.Status, t.LastError, routeID, t.RouteName)
+		t.ExternalID, t.ExternalStatus, t.Status, t.LastError, routeID, t.RouteName,
+		t.Wording.Step, t.Wording.Label, t.Wording.Detail)
 	if err := row.Scan(&t.ID); err != nil {
 		return Target{}, fmt.Errorf("create target: %w", err)
 	}
@@ -251,7 +258,7 @@ func (r *Repository) DeleteTarget(ctx context.Context, requestID string, id int6
 
 // UpdateTargetStatus updates one queued or downloading target and recomputes
 // the parent request's aggregate status/outcome, all in one transaction. A
-// target that completes or fails loses its download progress. A target that
+// target that completes or fails loses its download progress and wording. A target that
 // has already completed or failed is left alone and answers ErrInvalidState:
 // the caller read it while it was live, and a late report must not fail a
 // failed target again while a retry is resending it.
@@ -285,8 +292,8 @@ func (r *Repository) UpdateTargetStatus(ctx context.Context, targetID int64, sta
 		return nil, fmt.Errorf("update target: %w", err)
 	}
 	if status == StatusCompleted || status == StatusFailed {
-		if _, err := tx.Exec(ctx, `UPDATE media_request_targets SET `+clearTargetDownload+` WHERE id = $1`, targetID); err != nil {
-			return nil, fmt.Errorf("clear target download progress: %w", err)
+		if _, err := tx.Exec(ctx, `UPDATE media_request_targets SET `+clearTargetDownload+`, `+clearTargetWording+` WHERE id = $1`, targetID); err != nil {
+			return nil, fmt.Errorf("clear target download progress and wording: %w", err)
 		}
 	}
 
@@ -349,6 +356,22 @@ func (r *Repository) UpdateTargetExternalStatus(ctx context.Context, targetID in
 		UPDATE media_request_targets SET external_status = $2
 		WHERE id = $1 AND status IN ('queued', 'downloading') AND external_status <> $2`, targetID, externalStatus); err != nil {
 		return fmt.Errorf("update target external status: %w", err)
+	}
+	return nil
+}
+
+// UpdateTargetWording records what a target shows on its router's step,
+// while the target is queued or downloading. Like the progress columns it
+// leaves updated_at alone, and it writes nothing when the wording is
+// unchanged.
+func (r *Repository) UpdateTargetWording(ctx context.Context, targetID int64, w TargetWording) error {
+	if _, err := r.pool.Exec(ctx, `
+		UPDATE media_request_targets
+		SET wording_step = $2, wording_label = $3, wording_detail = $4
+		WHERE id = $1 AND status IN ('queued', 'downloading')
+		  AND (wording_step, wording_label, wording_detail) IS DISTINCT FROM ($2::text, $3::text, $4::text)`,
+		targetID, w.Step, w.Label, w.Detail); err != nil {
+		return fmt.Errorf("update target wording: %w", err)
 	}
 	return nil
 }

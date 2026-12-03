@@ -42,6 +42,7 @@ import {
   requestDiscoverSectionHref,
   requestDisplayState,
   requestSearchHref,
+  requestWordingDetail,
   tmdbImageURL,
   type RequestDisplayState,
 } from "@/lib/mediaRequests";
@@ -475,6 +476,7 @@ function RequestRow({
       : "",
   ].filter(Boolean);
   const updated = lastChange(request);
+  const wordingDetail = requestWordingDetail(state, request.wording);
   const posterClass = "bg-muted relative h-[72px] w-12 shrink-0 overflow-hidden rounded-md";
   const posterContent = poster ? (
     <img src={poster} alt="" loading="lazy" className="h-full w-full object-cover" />
@@ -515,9 +517,14 @@ function RequestRow({
                 {request.title}
               </span>
             )}
-            {state ? <RequestStatusBadge state={state} /> : null}
+            {state ? <RequestStatusBadge state={state} wording={request.wording} /> : null}
           </div>
           <p className="text-muted-foreground text-xs">{details.join(" · ")}</p>
+          {wordingDetail ? (
+            <p className="text-muted-foreground text-xs" data-request-wording-detail>
+              {wordingDetail}
+            </p>
+          ) : null}
           {request.download ? (
             <RequestDownloadProgress
               download={request.download}

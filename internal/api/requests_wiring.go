@@ -38,6 +38,7 @@ func (a PluginRequestRouterAdapter) RouterFeatures(ctx context.Context, installa
 		ReportsDownloadProgress: descriptor.GetReportsDownloadProgress(),
 		APIKeyOptional:          descriptor.GetApiKeyOptional(),
 		BaseURLOptional:         descriptor.GetBaseUrlOptional(),
+		Wording:                 mediarequests.RouterWordingFromProto(descriptor.GetWording()),
 	}, nil
 }
 

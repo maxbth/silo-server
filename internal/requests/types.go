@@ -73,6 +73,9 @@ type Target struct {
 	// Download is how far the target's downloads are, while its plugin reports
 	// any (v2 only).
 	Download *DownloadProgress `json:"-"`
+	// Wording is what the target shows on its router's step while it is
+	// queued or downloading, as the router plugin words it (v2 only).
+	Wording TargetWording `json:"-"`
 }
 
 // DownloadPhase is where a target's downloads are, as its router plugin
@@ -441,6 +444,9 @@ type RequestState struct {
 	// Download is the active request's download progress. Only the title
 	// detail fills it; search and discovery do not load targets (v2 only).
 	Download *DownloadProgress `json:"-"`
+	// Wording is what the active request shows on its router's step. It is
+	// filled where Download is (v2 only).
+	Wording *TargetWording `json:"-"`
 }
 
 type MediaResult struct {

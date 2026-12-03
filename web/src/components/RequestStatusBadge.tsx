@@ -1,8 +1,9 @@
 import type { ComponentProps } from "react";
 import { Badge } from "@/components/ui/badge";
+import type { RequestWording } from "@/api/types";
 import {
-  formatRequestDisplayState,
   formatRequestReason,
+  formatRequestStateLabel,
   type RequestDisplayState,
 } from "@/lib/mediaRequests";
 import { cn } from "@/lib/utils";
@@ -37,6 +38,8 @@ type SharedProps = Omit<BadgeProps, "variant" | "children" | "asChild"> & {
 
 export type RequestStatusBadgeProps = SharedProps & {
   state: RequestDisplayState;
+  /** The download service's words, which replace Processing when it sends a label. */
+  wording?: RequestWording;
   /** Leads the label with a count, as in a per-status summary. */
   count?: number;
 };
@@ -44,6 +47,7 @@ export type RequestStatusBadgeProps = SharedProps & {
 /** The single badge the request pages use for a request's state. */
 export function RequestStatusBadge({
   state,
+  wording,
   count,
   overlay = false,
   className,
@@ -60,7 +64,7 @@ export function RequestStatusBadge({
       {...props}
     >
       {count !== undefined ? <span className="tabular-nums">{numberText(count)}</span> : null}
-      <span className="truncate">{formatRequestDisplayState(state)}</span>
+      <span className="truncate">{formatRequestStateLabel(state, wording)}</span>
     </Badge>
   );
 }

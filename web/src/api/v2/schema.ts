@@ -31139,6 +31139,8 @@ export interface components {
       requests_enabled: boolean;
       /** @description Opaque revision of this document */
       revision: string;
+      /** @description Whether the server passes on how a request's download service words where the request is (wording on requests, their targets, the title detail's request state, and watchlist titles). Whether a given request has any depends on its download server's request plugin. */
+      router_wording_supported: boolean;
       season_requests_supported: boolean;
       /**
        * @description Support and configuration state, not health
@@ -33576,6 +33578,8 @@ export interface components {
        * @example 2026-01-02T03:04:05.000Z
        */
       updated_at: string;
+      /** @description How the download service describes where the request is, while it is queued or downloading: the first step name any live target has, and the label and detail of the first target (1080p before 4K) in the request's own status that has any */
+      wording?: components["schemas"]["RequestWording"];
       /**
        * Format: int64
        * @example 1995
@@ -37926,6 +37930,8 @@ export interface components {
        * @example pending
        */
       status?: string;
+      /** @description How the active request's download service describes where it is, while it is queued or downloading. Only the title detail (getRequestMediaDetail) and the watchlist titles (listWatchlistTitles) carry it */
+      wording?: components["schemas"]["RequestWording"];
     };
     RequestSeasonProgress: {
       /**
@@ -37993,6 +37999,25 @@ export interface components {
        * @example 2026-01-02T03:04:05.000Z
        */
       updated_at: string;
+      /** @description How the download service describes where this target is, while it is queued or downloading */
+      wording?: components["schemas"]["RequestWording"];
+    };
+    RequestWording: {
+      /**
+       * @description One sentence shown under the current step on the request's page
+       * @example Radarr adds it once it's out, expected December 18, 2026.
+       */
+      detail?: string;
+      /**
+       * @description One to three words for where the request is on that step, for badges, list rows and the current step
+       * @example Not out yet
+       */
+      label?: string;
+      /**
+       * @description The name of the download service's step on the request's track, in place of the client's own (for example Processing)
+       * @example Radarr
+       */
+      step?: string;
     };
     RootOverride: {
       /** @example tt0113277 */

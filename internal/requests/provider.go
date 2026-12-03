@@ -35,6 +35,12 @@ type RouterTarget struct {
 	ExternalStatus string
 	Status         Status
 	Message        string
+	// Wording is the plugin's own description of this target, in place of
+	// its manifest's wording for the target's status.
+	Wording StatusWording
+	// manifest is the wording the plugin's manifest declares, attached by
+	// the submission so recordTargets can word the target's settled status.
+	manifest RouterWording
 }
 
 type RouterTargetRef struct {
@@ -52,6 +58,12 @@ type RouterTargetStatus struct {
 	// Progress is set by a plugin that declares reports_download_progress
 	// while the target has downloads in flight; nil means none.
 	Progress *DownloadProgress
+	// Wording is the plugin's own description of this target, in place of
+	// its manifest's wording for the target's status.
+	Wording StatusWording
+	// manifest is the wording the plugin's manifest declares, attached by
+	// checkTargetStatuses so the status can be worded once it is settled.
+	manifest RouterWording
 }
 
 type RouterOption struct {
@@ -172,6 +184,7 @@ func (p *pluginRouterProvider) Fulfill(ctx context.Context, installationID int, 
 			Quality: Quality(t.GetQuality()), ConnectionID: t.GetConnectionId(),
 			ExternalID: t.GetExternalId(), ExternalStatus: t.GetExternalStatus(),
 			Status: Status(t.GetStatus()), Message: t.GetMessage(),
+			Wording: statusWordingFromProto(t.GetWording()),
 		})
 	}
 	return targets, resp.GetMessage(), nil
@@ -202,9 +215,26 @@ func (p *pluginRouterProvider) CheckStatus(ctx context.Context, installationID i
 			Quality: Quality(st.GetQuality()), ConnectionID: st.GetConnectionId(),
 			Status: Status(st.GetStatus()), ExternalStatus: st.GetExternalStatus(), Message: st.GetMessage(),
 			Progress: downloadProgressFromProto(st.GetProgress()),
+			Wording:  statusWordingFromProto(st.GetWording()),
 		})
 	}
 	return out, nil
+}
+
+// statusWordingFromProto reads a plugin's wording for one target. The host
+// checks it against the contract's limits when it resolves the wording.
+func statusWordingFromProto(w *pluginv1.RequestStatusWording) StatusWording {
+	return StatusWording{Label: w.GetLabel(), Detail: w.GetDetail()}
+}
+
+// RouterWordingFromProto reads the wording a router capability declares in
+// its manifest, dropping any field that breaks the contract's limits.
+func RouterWordingFromProto(w *pluginv1.RequestRouterWording) RouterWording {
+	return cleanRouterWording(RouterWording{
+		Step:        w.GetStep(),
+		Queued:      statusWordingFromProto(w.GetQueued()),
+		Downloading: statusWordingFromProto(w.GetDownloading()),
+	})
 }
 
 // downloadProgressFromProto normalizes a plugin's progress report. An unknown

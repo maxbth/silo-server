@@ -501,7 +501,11 @@ func (s *Service) WatchlistRequestStates(ctx context.Context, viewer Viewer, tit
 		t.MediaType = mediaType
 		byType[mediaType] = append(byType[mediaType], t)
 	}
-	downloading := map[string]WatchlistKey{}
+	type liveRequest struct {
+		key    WatchlistKey
+		status Status
+	}
+	downloading := map[string]liveRequest{}
 	for mediaType, group := range byType {
 		ids := make([]int, 0, len(group))
 		candidates := make([]PresenceCandidate, len(group))
@@ -528,7 +532,7 @@ func (s *Service) WatchlistRequestStates(ctx context.Context, viewer Viewer, tit
 			key := WatchlistKey{MediaType: mediaType, TMDBID: t.TMDBID}
 			out[key] = state
 			if req != nil && req.Outcome == OutcomeActive && (req.Status == StatusQueued || req.Status == StatusDownloading) {
-				downloading[req.ID] = key
+				downloading[req.ID] = liveRequest{key: key, status: req.Status}
 			}
 		}
 	}
@@ -543,10 +547,11 @@ func (s *Service) WatchlistRequestStates(ctx context.Context, viewer Viewer, tit
 	if err != nil {
 		return nil, err
 	}
-	for id, key := range downloading {
-		state := out[key]
-		state.Download = (&Request{Targets: targets[id]}).Download()
-		out[key] = state
+	for id, live := range downloading {
+		state := out[live.key]
+		req := Request{Status: live.status, Outcome: OutcomeActive, Targets: targets[id]}
+		state.Download, state.Wording = req.Download(), req.Wording()
+		out[live.key] = state
 	}
 	return out, nil
 }

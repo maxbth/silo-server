@@ -629,6 +629,47 @@ polling otherwise. The TMDB client keeps a title's detail for two minutes, so
 title pages polling a download share one TMDB fetch per server however many are
 open.
 
+## Router wording
+
+Between approval and the first downloaded byte, only the router plugin knows
+where a request is: accepted, searching, nothing found, or waiting for a
+release. A plugin says so in the words of the `request_router.v1` contract:
+its manifest's `RequestRouterWording` names its step and gives a label and a
+detail for a queued and for a downloading target, and `Fulfill` and
+`CheckStatus` can word one target (`wording` on the target or its status),
+for example "Not out yet" with "Radarr adds it once it's out, expected
+December 18, 2026." The host reads the manifest wording with the other
+router features, from the capability metadata stored at install.
+
+Each time a plugin answers for a target, the host resolves what the target
+shows (`resolveTargetWording`): the plugin's answer when it has a label,
+which replaces both label and detail; else the manifest's wording for the
+target's status, with the answer's detail in place of the manifest's when the
+answer has only a detail. The step name always comes from the manifest. Any
+field that breaks the contract's limits (24 characters for a step or label,
+140 for a detail, one line, no leading or trailing spaces, no control
+characters) is dropped, not repaired. The result lives on the target row
+(`wording_*` columns), so any node serves it without reading a manifest. Like
+download progress, a wording write touches only those columns, only while the
+target is queued or downloading, and only when the wording changed; it does
+not move `updated_at` or add to the request's history. Each answer replaces
+the last, so a plugin that stops wording a target falls back to its
+manifest's words. A target that gets no answer keeps its wording. Completing
+or failing clears it. A manifest that cannot be read words nothing; the
+plugin's per-target wording still applies, and the submission or status
+check goes on.
+
+The v2 API carries `wording` on each queued or downloading target, on the
+request, and, where `download` is filled, on the title detail's request state
+and on watchlist titles. The request's wording is the first step name any
+live target has, and the label and detail of the first target, 1080p before
+4K, that is in the request's own status (downloading while any target
+downloads, else queued) and has either. The text is the plugin's plain
+English, not translated, and anyone who can see the request sees it; the
+contract forbids release names, indexers, download clients and paths in it.
+Clients show the label in place of their own word for the `processing` state,
+and the detail on the request's page, beside any download progress.
+
 ## Re-requesting a failed title
 
 Creating a request deletes the requester's own failed requests for the same
@@ -651,8 +692,8 @@ download servers and routing rules and carry the servers' raw statuses and
 errors, none of which a requester can act on. The request's `last_error` is
 written for the admin who fixes the submission: it can name a server or a
 routing rule, or pass on a plugin's own error text. A requester still sees the
-request's state and `outcome_reason`, and each target's quality, status and
-`download`. An admin sees every field, on those operations and on the
+request's state, `outcome_reason` and `wording`, and each target's quality,
+status, `download` and `wording`. An admin sees every field, on those operations and on the
 `/api/v2/admin/requests` operations, except that an API key with scopes (the
 `admin:monitor:read` monitoring scope) reads the admin request list without
 any `last_error`, target `instance_name` or target `route_name`, and the

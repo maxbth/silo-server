@@ -703,7 +703,7 @@ func (s *Service) GetDetail(ctx context.Context, viewer Viewer, mediaType MediaT
 	}
 	primaryState := requestStateFor(viewer, policy, available, primaryRequests[raw.ID])
 	primaryState.Following = primaryRequests[raw.ID] != nil && primaryFollowing[raw.ID]
-	if primaryState.Download, err = s.activeRequestDownload(ctx, primaryRequests[raw.ID]); err != nil {
+	if err = s.fillActiveRequestProgress(ctx, &primaryState, primaryRequests[raw.ID]); err != nil {
 		return nil, err
 	}
 
@@ -2386,6 +2386,10 @@ func (s *Service) submitClaimed(ctx context.Context, req Request, actor Viewer, 
 	if err != nil {
 		return nil, err
 	}
+	manifest := s.routerWording(ctx, fc, installationID, capabilityID)
+	for i := range targets {
+		targets[i].manifest = manifest
+	}
 	if len(targets) == 0 {
 		if msg == "" {
 			msg = "fulfillment backend created no targets"
@@ -2484,6 +2488,7 @@ func (s *Service) submitRouted(ctx context.Context, req Request, actor Viewer, f
 			if t.ConnectionID == "" {
 				t.ConnectionID = conn.ID
 			}
+			t.manifest = s.routerWording(ctx, fc, installationID, capabilityID)
 			tier = append(tier, t)
 		}
 		if len(tier) == 0 && msg != "" {
@@ -2757,6 +2762,7 @@ func (s *Service) recordTargets(ctx context.Context, req Request, actor Viewer, 
 			Quality: rt.Quality, IsAnime: req.IsAnime, Status: status,
 			ExternalID: rt.ExternalID, ExternalStatus: rt.ExternalStatus, LastError: message,
 			RouteID: decision.RouteID, RouteName: decision.RouteName,
+			Wording: resolveTargetWording(rt.manifest, status, rt.Wording),
 		})
 	}
 	if completion.err != nil {
@@ -3107,6 +3113,13 @@ func (s *Service) applyTargetStatuses(ctx context.Context, check *completionChec
 				return reconcileUnchanged, err
 			}
 		}
+		// Each answer replaces the last wording, so a plugin that stops
+		// wording a target falls back to its manifest's words.
+		if wording := resolveTargetWording(st.manifest, status, st.Wording); wording != target.Wording && (status == StatusQueued || status == StatusDownloading) {
+			if err := s.store.UpdateTargetWording(ctx, target.ID, wording); err != nil {
+				return reconcileUnchanged, err
+			}
+		}
 	}
 	for i, target := range targets {
 		if answered[i] {
@@ -3220,10 +3233,12 @@ func (s *Service) checkTargetStatuses(ctx context.Context, req Request, targets 
 		// anyway. When every target in the group is on one server, a status
 		// without a connection is that server's.
 		server := soleRefConnection(g.refs)
+		manifest := s.routerWording(ctx, fc, key.installationID, key.capabilityID)
 		for _, st := range statuses {
 			if st.ConnectionID == "" {
 				st.ConnectionID = server
 			}
+			st.manifest = manifest
 			if !keepProgress {
 				st.Progress = nil
 			}

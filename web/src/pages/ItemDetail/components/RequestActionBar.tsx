@@ -31,7 +31,8 @@ import { useViewTransitionNavigate } from "@/hooks/useViewTransition";
 import ViewTransitionLink from "@/components/ViewTransitionLink";
 import {
   canCancelOwnRequest,
-  formatRequestDisplayState,
+  formatRequestStateLabel,
+  requestWordingDetail,
   formatRequestReason,
   requestDisplayState,
   requestInputFromMediaResult,
@@ -88,6 +89,7 @@ export default function RequestActionBar({ item, libraryHref }: RequestActionBar
   const seasonPicker = item.media_type === "series" && (item.seasons?.length ?? 0) > 0;
 
   const state = requestDisplayState(item.request.status, undefined, item.request.state);
+  const wordingDetail = requestWordingDetail(state, item.request.wording);
   const inLibrary =
     item.availability === "available" || state === "available" || Boolean(item.library_content_id);
   const following = item.request.following === true;
@@ -124,7 +126,9 @@ export default function RequestActionBar({ item, libraryHref }: RequestActionBar
     primaryAction = {
       // The viewer's side of a pending request: they asked, nobody has answered.
       label:
-        state === "pending" ? t("web.detail.request.requested") : formatRequestDisplayState(state),
+        state === "pending"
+          ? t("web.detail.request.requested")
+          : formatRequestStateLabel(state, item.request.wording),
       icon: STATE_ICONS[state],
       disabled: true,
     };
@@ -214,6 +218,11 @@ export default function RequestActionBar({ item, libraryHref }: RequestActionBar
               </ViewTransitionLink>
             ),
           })}
+        </p>
+      ) : null}
+      {wordingDetail ? (
+        <p className="text-muted-foreground mt-2.5 max-w-md text-xs" data-request-wording-detail>
+          {wordingDetail}
         </p>
       ) : null}
       {item.request.download ? (
